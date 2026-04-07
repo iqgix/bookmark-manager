@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书签管理器 - Bookmark Manager</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1>📚 书签管理器</h1>
+            <div class="header-actions">
+                <button class="btn btn-primary" onclick="app.showPanel('import')">📥 导入书签</button>
+                <button class="btn btn-success" onclick="app.exportBookmarks()">📤 导出合并</button>
+                <button class="btn btn-warning" onclick="app.showPanel('diff')">📊 差异对比</button>
+                <button class="btn btn-info" onclick="app.showPanel('merge')">🔀 合并预览</button>
+            </div>
+        </header>
+
+        <!-- 导入面板 -->
+        <section id="importPanel" class="panel">
+            <h2>导入书签文件</h2>
+            <div class="import-row">
+                <div class="import-box">
+                    <h3>🌐 Chrome 书签</h3>
+                    <input type="file" id="chromeFile" accept=".html" onchange="app.loadFile(this, 'chrome')">
+                    <label for="chromeFile" class="file-label">选择 bookmarks.html</label>
+                    <div id="chromeInfo" class="file-info">未导入</div>
+                </div>
+                <div class="import-box">
+                    <h3>🌀 Edge 收藏夹</h3>
+                    <input type="file" id="edgeFile" accept=".html" onchange="app.loadFile(this, 'edge')">
+                    <label for="edgeFile" class="file-label">选择 favorites.html</label>
+                    <div id="edgeInfo" class="file-info">未导入</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 主内容区 - 左右分栏 -->
+        <section id="mainPanel" class="main-panel">
+            <div class="split-view">
+                <!-- 左侧：Chrome 书签 -->
+                <div class="split-left">
+                    <div class="panel-header">
+                        <h3>🌐 Chrome 书签</h3>
+                        <div class="search-box">
+                            <input type="text" id="chromeSearch" placeholder="🔍 搜索..." onkeyup="app.searchTree('chrome', this.value)">
+                        </div>
+                    </div>
+                    <div class="stats-bar" id="chromeStats">请导入书签</div>
+                    <div id="chromeTree" class="bookmark-tree">
+                        <div class="empty-state">请导入 Chrome 书签文件</div>
+                    </div>
+                </div>
+
+                <!-- 右侧：Edge 书签 -->
+                <div class="split-right">
+                    <div class="panel-header">
+                        <h3>🌀 Edge 收藏夹</h3>
+                        <div class="search-box">
+                            <input type="text" id="edgeSearch" placeholder="🔍 搜索..." onkeyup="app.searchTree('edge', this.value)">
+                        </div>
+                    </div>
+                    <div class="stats-bar" id="edgeStats">请导入书签</div>
+                    <div id="edgeTree" class="bookmark-tree">
+                        <div class="empty-state">请导入 Edge 收藏夹文件</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 差异对比面板 -->
+        <section id="diffPanel" class="panel hidden">
+            <h2>📊 书签差异对比</h2>
+            <div class="diff-container">
+                <div class="diff-column">
+                    <h3>仅在 Chrome 中</h3>
+                    <div id="diffOnlyInChrome" class="diff-list"></div>
+                </div>
+                <div class="diff-column">
+                    <h3>仅在 Edge 中</h3>
+                    <div id="diffOnlyInEdge" class="diff-list"></div>
+                </div>
+                <div class="diff-column">
+                    <h3>共同书签</h3>
+                    <div id="diffCommon" class="diff-list"></div>
+                </div>
+            </div>
+            <div class="diff-summary" id="diffSummary"></div>
+        </section>
+
+        <!-- 合并预览面板 -->
+        <section id="mergePanel" class="panel hidden">
+            <h2>🔀 合并预览</h2>
+            <div class="merge-options">
+                <label class="option">
+                    <input type="radio" name="mergeStrategy" value="union" checked onchange="app.updateMergePreview()">
+                    <span class="option-title">并集（去重）</span>
+                    <span class="option-desc">保留所有书签，自动去重</span>
+                </label>
+                <label class="option">
+                    <input type="radio" name="mergeStrategy" value="intersection" onchange="app.updateMergePreview()">
+                    <span class="option-title">交集</span>
+                    <span class="option-desc">仅保留两个浏览器共有的书签</span>
+                </label>
+                <label class="option">
+                    <input type="radio" name="mergeStrategy" value="onlyInFirst" onchange="app.updateMergePreview()">
+                    <span class="option-title">仅 Chrome</span>
+                    <span class="option-desc">只保留 Chrome 独有的书签</span>
+                </label>
+                <label class="option">
+                    <input type="radio" name="mergeStrategy" value="onlyInSecond" onchange="app.updateMergePreview()">
+                    <span class="option-title">仅 Edge</span>
+                    <span class="option-desc">只保留 Edge 独有的书签</span>
+                </label>
+            </div>
+            <div class="merge-preview">
+                <h3>预览结果</h3>
+                <div id="mergePreviewStats" class="merge-stats">请先导入两个书签文件</div>
+                <div id="mergePreviewTree" class="merge-tree"></div>
+            </div>
+            <div class="merge-actions">
+                <button class="btn btn-primary btn-large" onclick="app.applyMerge()">✅ 应用合并结果</button>
+            </div>
+        </section>
+
+        <!-- 编辑模态框 -->
+        <div id="editModal" class="modal hidden">
+            <div class="modal-content">
+                <h3>编辑书签</h3>
+                <input type="hidden" id="editId">
+                <input type="hidden" id="editSource">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="editTitle" placeholder="书签标题">
+                </div>
+                <div class="form-group" id="urlGroup">
+                    <label>URL</label>
+                    <input type="text" id="editUrl" placeholder="https://...">
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="app.saveEdit()">保存</button>
+                    <button class="btn btn-secondary" onclick="app.closeModal()">取消</button>
+                    <button class="btn btn-danger" onclick="app.deleteCurrent()">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="bookmark-parser.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
